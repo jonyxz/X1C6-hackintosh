@@ -30,6 +30,13 @@ test_that "kamera" 'system_profiler SPCameraDataType | grep -qi "camera"'
 test_that "baterai" 'pmset -g batt | grep -q "%"'
 test_that "trackpad" 'found RMITrackpadFunction'
 
+for k in hibernatemode standby autopoweroff powernap tcpkeepalive; do
+  test_that "$k mati (stable.sh)" "! pmset -g custom | awk '\$1 == \"$k\" && \$2 != 0' | grep -q ."
+done
+test_that "update macOS otomatis mati (stable.sh)" '[ "$(defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates)" = 0 ]'
+extra=$(ls /Library/Extensions 2>/dev/null)
+[ -n "$extra" ] && echo "INFO  kext di /Library/Extensions (hapus sisa itlwm/hackintosh lama, kext harus dari OpenCore):" $extra
+
 if echo "$(sysctl -n kern.bootargs)" | grep -q -- "-itlawdliwm"; then
   ioreg -l -w0 | grep -E '"ITLAWDLCoex(Stage|Channel|FaultReason|Faults)"|"ItlwmAWDLBuildCheck"' | sed 's/^[ |]*/AIRDROP  /'
 fi

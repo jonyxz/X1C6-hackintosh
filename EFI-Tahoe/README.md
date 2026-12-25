@@ -28,7 +28,7 @@ OpenCore hanya membaca `config.plist`. Untuk naik tahap, ganti nama `config.plis
 5. Salin `BOOT` dan `OC` ke folder `EFI` di partisi EFI USB. `config.plist` bawaan sudah versi aman.
 6. Boot dari USB, pilih **Reset NVRAM** sekali, lalu instal.
 7. Cek WiFi, Bluetooth, audio, trackpad, USB-C, dan sleep/wake.
-   Jalankan `bash check.sh`, lalu sleep/wake 10 kali.
+   Jalankan `bash stable.sh`, restart, lalu `bash check.sh`. Setelah itu sleep/wake 10 kali.
 8. Jika stabil 1-2 hari, naik ke `config-daily.plist`, masih dari USB. Tes touchscreen, lalu shutdown dan restart minimal 5 kali.
    `config-airdrop.plist` opsional, setelah config harian stabil.
 9. Pindahkan ke disk internal hanya setelah semuanya stabil beberapa hari.
@@ -68,6 +68,22 @@ Boot dengan config aman dulu. Lalu cek bahwa build baru sudah didukung Forbidden
 `check.sh` hanya membaca status, tidak mengubah apa pun, dan tidak menampilkan serial. Jalankan dengan `bash check.sh` setelah setiap naik tahap.
 
 Jika boot gagal, boot dari USB berisi EFI lama. Laporan panic ada di `/Library/Logs/DiagnosticReports/`, atau file `panic-*.txt` di partisi EFI.
+
+## Pengaturan macOS setelah boot pertama
+
+`bash stable.sh` mengurangi risiko gagal wake dan panic saat sleep. `bash stable.sh undo` mengembalikan nilai lama.
+
+| Pengaturan | Alasan | Akibat |
+|---|---|---|
+| `hibernatemode`, `standby`, `autopoweroff` = 0 | Hibernasi rawan gagal di hackintosh | Data yang belum disimpan hilang jika baterai habis saat sleep |
+| `powernap`, `tcpkeepalive` = 0 | Laptop tidak bangun sendiri saat sleep | Find My tidak bekerja saat sleep |
+| Unduh dan instal update macOS otomatis = mati | Build baru bisa belum didukung driver WiFi | Update harus dijalankan manual, termasuk update keamanan |
+
+Jangan pasang kext lewat installer atau ke `/Library/Extensions`, dan jangan pasang HeliPort atau `itlwm` lagi. Semua kext dimuat oleh OpenCore.
+
+## Meringankan Tahoe
+
+`bash light.sh` mematikan transparansi, animasi, dan widget desktop. `bash light.sh undo` mengembalikan pengaturan sebelumnya. Jalankan tanpa `sudo`, setelah Tahoe stabil. EFI tidak diubah.
 
 ## Perubahan dari EFI lama
 
