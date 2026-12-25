@@ -1,0 +1,87 @@
+# EFI Tahoe untuk ThinkPad X1 Carbon Gen 6 (20KG)
+
+OpenCore 1.0.8, target macOS Tahoe 26.7.x, SMBIOS `MacBookPro16,3`.
+
+**Status: belum pernah di-boot.** Config lolos `ocvalidate` 1.0.8, tetapi belum dites di laptop. Uji lewat USB dulu dan simpan EFI lama sebagai cadangan.
+
+## Tiga config
+
+| File | Touchscreen | AirDrop | Fungsi |
+|---|---|---|---|
+| `OC/config.plist` | tidak | tidak | Paling aman. Untuk instalasi, boot pertama, dan setiap update macOS. |
+| `OC/config-daily.plist` | ya | tidak | Untuk pemakaian harian. |
+| `OC/config-airdrop.plist` | ya | eksperimental | Driver AirDrop masih alpha dan belum dites di AC 8265. |
+
+OpenCore hanya membaca `config.plist`. Untuk naik tahap, ganti nama `config.plist` menjadi `config-safe.plist`, lalu ganti nama config yang dipilih menjadi `config.plist`. Naik satu tahap setiap kali, supaya penyebab masalah mudah diketahui.
+
+## Langkah
+
+1. Backup data (Time Machine) dan salin EFI yang sekarang jalan ke USB lain. Pastikan USB itu bisa boot.
+2. Atur BIOS:
+   - Secure Boot: `Disabled`
+   - Config > Power > Sleep State: `Linux`
+   - Config > Thunderbolt 3 > BIOS Assist Mode: `Disabled`
+   - Config > Thunderbolt 3 > Security Level: `No Security`
+   - **Jangan matikan controller Thunderbolt.** Jalur USB 3 di port USB-C lewat controller itu.
+3. Buat serial baru untuk `MacBookPro16,3` dengan GenSMBIOS. Isi `SystemSerialNumber`, `MLB`, `SystemUUID`, dan `ROM` di **ketiga** config. Serial `MacBookPro15,2` yang lama tidak cocok dengan model ini. Jangan commit serial ke repo publik.
+4. Dari Sonoma, buat USB installer Tahoe dengan `createinstallmedia`.
+5. Salin `BOOT` dan `OC` ke folder `EFI` di partisi EFI USB. `config.plist` bawaan sudah versi aman.
+6. Boot dari USB, pilih **Reset NVRAM** sekali, lalu instal.
+7. Cek WiFi, Bluetooth, audio, trackpad, USB-C, dan sleep/wake.
+   Jalankan `bash check.sh`, lalu sleep/wake 10 kali.
+8. Jika stabil 1-2 hari, naik ke `config-daily.plist`, masih dari USB. Tes touchscreen, lalu shutdown dan restart minimal 5 kali.
+   `config-airdrop.plist` opsional, setelah config harian stabil.
+9. Pindahkan ke disk internal hanya setelah semuanya stabil beberapa hari.
+
+## Touchscreen
+
+Touchscreen X1C6 yang tercatat di Linux memakai USB (Raydium `2386:4328` atau ELAN `04f3:2b23`). Di Tahoe, `VoodooI2CHID` standar bisa kernel panic saat shutdown pada touchscreen USB. EFI ini memakai versi 1.0 dari [fork XPS 9560](https://github.com/ganzo-ok/VoodooI2CHID_XPS_9560), yang dites pembuatnya di Tahoe 26.7.1.
+
+- Jalan menurut pembuatnya: sentuh satu jari, drag, klik kanan dengan tekan lama, dan shutdown bersih.
+- Tidak ada: scroll dan zoom dua jari di layar. Trackpad tidak terpengaruh.
+- Jika panic saat shutdown, kembali ke config aman, atau nonaktifkan `VoodooI2CHID.kext`, `VoodooI2C.kext`, `VoodooGPIO.kext`, dan `VoodooI2CServices.kext` di `Kernel > Add`.
+
+## USB-C dan Thunderbolt
+
+- Perangkat Thunderbolt (dock TB3, eGPU, SSD TB3) tidak jalan. Drivernya diblokir karena dilaporkan membuat X1C6 hang di Tahoe.
+- Charging dan perangkat USB 2 lewat USB-C seharusnya normal.
+- Perangkat USB 3.1 Gen2 mungkin tidak terdeteksi saat dicolok ketika macOS sudah jalan. Colokkan sebelum menyalakan laptop.
+
+## Menguji AirDrop
+
+- Sambungkan Mac ke WiFi 5 GHz, idealnya router di channel 149.
+- Di iPhone, set AirDrop ke "Everyone for 10 Minutes".
+- Cek status driver:
+
+```bash
+ioreg -l -w0 | grep -E '"ITLAWDLCoex(Stage|Channel|FaultReason)"'
+```
+
+`shared-phy-tx-rx` berarti jalan. Jika WiFi putus-putus atau terjadi panic, kembali ke `config-daily.plist`.
+
+## Sebelum update macOS
+
+Boot dengan config aman dulu. Lalu cek bahwa build baru sudah didukung ForbiddenItlwm. Di build yang belum didukung, AirDrop mati dan driver berjalan sebagai WiFi biasa.
+
+## Pemeriksaan dan kernel panic
+
+`check.sh` hanya membaca status, tidak mengubah apa pun, dan tidak menampilkan serial. Jalankan dengan `bash check.sh` setelah setiap naik tahap.
+
+Jika boot gagal, boot dari USB berisi EFI lama. Laporan panic ada di `/Library/Logs/DiagnosticReports/`, atau file `panic-*.txt` di partisi EFI.
+
+## Perubahan dari EFI lama
+
+- `itlwm` diganti `ForbiddenItlwm` 0.8.0-alpha.2 (fork AirportItlwm). HeliPort tidak dipakai lagi.
+- `BTLEAdvFixup` menggantikan `IntelBTPatcher` di `config-airdrop.plist`. **Jangan aktifkan keduanya bersamaan, karena bisa kernel panic.**
+- Ditambah `SimpleHDA` karena Tahoe menghapus AppleHDA, dan `RestrictEvents` untuk update OTA.
+- Dihapus: `AppleIntelCFLGraphicsFramebuffer`, `Sinetek-rtsx`, `NVMeFix`, `HibernationFixup`.
+- Semua SSDT dan patch Thunderbolt dihapus. `AppleThunderboltNHI` diblokir di Tahoe.
+- `VoodooI2CHID` diganti versi yang memperbaiki panic shutdown touchscreen USB.
+- `SecureBootModel` = `Disabled`, syarat update OTA dengan `revpatch=sbvmm`.
+
+## Sumber
+
+- Pengaturan Tahoe dan `SSDT-XHC1.aml`: [SanketRohilla/ThinkPad-X1C6-Hackintosh](https://github.com/SanketRohilla/ThinkPad-X1C6-Hackintosh)
+- WiFi dan AirDrop: [ForbiddenItlwm](https://github.com/retropineaple/ForbiddenItlwm)
+- Audio: [SimpleHDA](https://github.com/laobamac/SimpleHDA)
+- OpenCore, Lilu, dan kext lain: [Acidanthera](https://github.com/acidanthera), [Dortania builds](https://github.com/dortania/build-repo)
