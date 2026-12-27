@@ -19,7 +19,9 @@ done
 test_that "kext VoodooPS2Controller" 'has voodoo.driver.PS2Controller'
 if has BTLEAdvFixup && has IntelBTPatcher; then warn "BTLEAdvFixup dan IntelBTPatcher aktif bersamaan (rawan panic)"; fi
 if has VoodooI2CHID; then
-  test_that "VoodooI2CHID 1.0, aman untuk sleep (905F4174)" 'has 905F4174-C94C-3999-83A0-834208E32532'
+  test_that "VoodooI2CHID 1.1 dengan patch sleep, Rev 17 (706D1537)" 'has 706D1537-7DDE-3B08-9D14-FA5C255BE560'
+  test_that "VoodooInput 1.1.7 untuk touchscreen (5FB48ADD)" 'has 5FB48ADD-FA34-34DC-83B2-E297DA26FC35'
+  test_that "gesture touchscreen terpisah dari USB" 'found VoodooI2CPersistentMultitouchInterface'
   test_that "touchscreen terhubung ke driver" 'found VoodooI2CTouchscreenHIDEventDriver'
 else
   echo "INFO  touchscreen mati di config ini (normal jika boot dari USB)"

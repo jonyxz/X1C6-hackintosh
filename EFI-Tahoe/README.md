@@ -27,8 +27,8 @@ Dicek 27 Desember 2026 di macOS Tahoe 26.7.5 (25G450):
 
 - Config USB sudah berhasil boot. GPU, audio, WiFi, Bluetooth, kamera, baterai, dan trackpad terdeteksi.
 - Boot dari disk internal, menu tersembunyi, dan tombol Fn sudah berfungsi.
-- Ada satu kernel panic dari driver WiFi, lihat [Patch driver WiFi](#patch-driver-wifi).
-- Sleep dengan touchscreen 1.0 berhasil: 4 kali bangun tanpa panic. Versi 1.1 panic saat bangun, jadi tidak dipakai, lihat [Touchscreen](#touchscreen).
+- Ada satu kernel panic dari driver WiFi, lihat [Patch driver WiFi](#patch-driver-wifi), dan dua dari touchscreen 1.1 saat bangun dari sleep, lihat [Touchscreen](#touchscreen).
+- **Belum dites: touchscreen Rev 17**, yaitu versi 1.1 dengan patch sleep buatan sendiri. Versi 1.0 sudah terbukti 4 kali bangun dari sleep tanpa panic (tanpa scroll dan zoom dua jari).
 - Driver WiFi yang di-patch sudah berhasil boot, tetapi belum terbukti stabil untuk pemakaian lama.
 - Belum dites: hibernate, dan shutdown berulang dengan touchscreen aktif.
 
@@ -51,12 +51,14 @@ Dicek 27 Desember 2026 di macOS Tahoe 26.7.5 (25G450):
 
 ## Touchscreen
 
-Touchscreen X1C6 yang tercatat di Linux memakai USB (Raydium `2386:4328` atau ELAN `04f3:2b23`). Di Tahoe, `VoodooI2CHID` standar bisa kernel panic saat shutdown pada touchscreen USB. EFI ini memakai versi 1.0 (Rev 9) dari [fork XPS 9560](https://github.com/ganzo-ok/VoodooI2CHID_XPS_9560), yang dites pembuatnya di Tahoe 26.7.1.
+Touchscreen X1C6 yang tercatat di Linux memakai USB (Raydium `2386:4328` atau ELAN `04f3:2b23`). Di Tahoe, `VoodooI2CHID` standar bisa kernel panic saat shutdown pada touchscreen USB. EFI internal memakai versi 1.1 (Rev 16) dengan patch sleep (Rev 17), dari [fork XPS 9560](https://github.com/ganzo-ok/VoodooI2CHID_XPS_9560), yang dites pembuatnya di Tahoe 26.7.1.
 
-- Fungsi: sentuh satu jari, drag, dan klik kanan dengan tekan lama. Scroll dan zoom dua jari tidak ada, pakai trackpad.
-- **Jangan naik ke versi 1.1.** Versi itu menambah scroll dan zoom dua jari, tetapi di X1C6 sleep biasa berakhir dengan panic di `IOHIDDevice::didTerminate + 0x1e` saat bangun. Perbaikan 1.1 hanya untuk shutdown. Versi 1.0 tidak membuat perangkat gesture yang memicu panic itu.
+- Fungsi: sentuh satu jari, drag, klik kanan dengan tekan lama, serta scroll dan zoom dua jari.
+- **Jangan pakai versi 1.1 asli.** Di X1C6, sleep biasa berakhir dengan panic di `IOHIDDevice::didTerminate + 0x1e` saat bangun (dua kali). Perbaikan bawaan 1.1 hanya untuk shutdown.
+- **Patch Rev 17:** di versi asli, perangkat gesture menempel pada touchscreen USB dan ikut dihancurkan saat USB terlepas. Itu yang memicu panic. Rev 17 menempelkannya ke `IOResources`, membuatnya sekali per boot, dan memakainya lagi saat touchscreen tersambung kembali. Kode dan cara build ada di [`patches/`](patches).
 - Tidak ada: scroll satu jari seperti di Windows, dan geser dari tepi layar.
-- Trackpad memakai `VoodooInput` asli di dalam `VoodooRMI.kext`, sama dengan config USB.
+- Versi ini memakai `Kexts/VoodooInput.kext` dari rilis 1.1, yang juga dipakai trackpad. `VoodooInput` di dalam `VoodooRMI.kext` harus tidak aktif di config internal. Config USB tetap memakai yang di dalam `VoodooRMI.kext`.
+- Untuk kembali ke versi 1.0, ambil `VoodooI2CHID.kext` dan `config.plist` dari commit `e8cb4da`, lalu isi lagi serialnya.
 - Jika muncul panic saat shutdown atau sleep, boot dari USB, lalu di config internal nonaktifkan `VoodooI2CHID.kext`, `VoodooI2C.kext`, `VoodooGPIO.kext`, dan `VoodooI2CServices.kext` di `Kernel > Add`.
 
 ## USB-C dan Thunderbolt

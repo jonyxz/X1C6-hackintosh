@@ -1,0 +1,291 @@
+diff --git a/VoodooI2CHID/VoodooI2CMultitouchHIDEventDriver.cpp b/VoodooI2CHID/VoodooI2CMultitouchHIDEventDriver.cpp
+index 3c4afaa..6e5eb14 100644
+--- a/VoodooI2CHID/VoodooI2CMultitouchHIDEventDriver.cpp
++++ b/VoodooI2CHID/VoodooI2CMultitouchHIDEventDriver.cpp
+@@ -13,7 +13,7 @@
+ #include <IOKit/bluetooth/BluetoothAssignedNumbers.h>
+ #include <IOKit/IOLib.h>
+ #include <IOKit/IOMessage.h>
+-#include <IOKit/pwr_mgt/RootDomain.h>
++#include "VoodooI2CPersistentMultitouchInterface.hpp"
+ 
+ #define GetReportType(type)                                             \
+ ((type <= kIOHIDElementTypeInput_ScanCodes) ? kIOHIDReportTypeInput :   \
+@@ -22,6 +22,12 @@
+ 
+ #define super IOHIDEventService
+ 
++// REV 17: one interface per boot, kept when the USB touchscreen goes away and used again when it comes back
++static VoodooI2CMultitouchInterface* usb_interface = nullptr;
++static UInt32 usb_interface_vendor = 0;
++static UInt32 usb_interface_product = 0;
++static bool usb_interface_registered = false;
++
+ // REV 13 diagnostics: trace every step of the termination path, to find where shutdown hangs.
+ #define R13(fmt, ...) IOLog("R13 %s %p " fmt "\n", getMetaClass()->getClassName(), (void *)this, ##__VA_ARGS__)
+ OSDefineMetaClassAndStructors(VoodooI2CMultitouchHIDEventDriver, IOHIDEventService);
+@@ -464,28 +470,18 @@ bool VoodooI2CMultitouchHIDEventDriver::handleStart(IOService* provider) {
+ 
+     OSSafeReleaseNULL(object);
+     
+-    // REV 10: the multitouch interface is published again on USB too (two-finger scroll and gestures).
+-    // The REV 9 shutdown panic is fixed in VoodooInput::stop (REV 10), which no longer stops/detaches
+-    // children that IOKit is already terminating.
+-    if (should_have_interface)
+-        publishMultitouchInterface();
+-    IOLog("%s::%s REV 16: transport=%s, multitouch interface %s\n", getName(), name ? name : "?",
+-          transport->getCStringNoCopy(), multitouch_interface ? "created" : "NOT created");
+-
+-    // REV 15: on USB (touchscreen driven by Apple's DriverKit AppleUserUSBHostHIDDevice) tear the multitouch
+-    // interface / VoodooInput subtree down ourselves as soon as shutdown or restart is announced, while the system
+-    // is still fully up. Otherwise DriverKit terminates the USB device and that whole subtree at the very end of
+-    // shutdown, racing with its own teardown -> panic in IOHIDDevice::didTerminate (CR2=0x48) or a hang.
+-    if (multitouch_interface &&
+-        strncmp(transport->getCStringNoCopy(), kIOHIDTransportUSBValue, sizeof(kIOHIDTransportUSBValue)) == 0) {
+-        IOPMrootDomain* root_domain = getPMRootDomain();
+-        if (root_domain)
+-            shutdown_notifier = root_domain->registerInterest(gIOPriorityPowerStateInterest,
+-                                                              &VoodooI2CMultitouchHIDEventDriver::shutdownHandler, this, nullptr);
+-        IOLog("%s::%s REV 15: shutdown notifier %s\n", getName(), name ? name : "?",
+-              shutdown_notifier ? "registered" : "NOT registered");
++    // REV 17: on USB the device is terminated at shutdown and may also be terminated on wake from sleep. Terminating
++    // the VoodooInput devices panics in IOHIDDevice::didTerminate on macOS 26, so they must not be our children there.
++    is_usb = strncmp(transport->getCStringNoCopy(), kIOHIDTransportUSBValue, sizeof(kIOHIDTransportUSBValue)) == 0;
++    if (should_have_interface) {
++        if (is_usb)
++            attachPersistentMultitouchInterface();
++        else
++            publishMultitouchInterface();
+     }
+-    
++    IOLog("%s::%s REV 17: transport=%s, multitouch interface %s\n", getName(), name ? name : "?",
++          transport->getCStringNoCopy(), multitouch_interface ? "ready" : "NOT ready");
++
+     digitiser.fingers = OSArray::withCapacity(1);
+     
+     if (!digitiser.fingers)
+@@ -505,6 +501,12 @@ bool VoodooI2CMultitouchHIDEventDriver::handleStart(IOService* provider) {
+         IOLog("%s::%s Could not parse multitouch elements\n", getName(), name);
+         return false;
+     }
++
++    // REV 17: publish only now, the engine copies the dimensions found by parseElements() when it starts
++    if (is_usb && multitouch_interface && !usb_interface_registered) {
++        usb_interface_registered = true;
++        multitouch_interface->registerService();
++    }
+     
+     if (!hid_interface->open(this, 0, OSMemberFunctionCast(IOHIDInterface::InterruptReportAction, this, &VoodooI2CMultitouchHIDEventDriver::handleInterruptReport), NULL))
+         return false;
+@@ -523,42 +525,8 @@ bool VoodooI2CMultitouchHIDEventDriver::handleStart(IOService* provider) {
+     return true;
+ }
+ 
+-IOReturn VoodooI2CMultitouchHIDEventDriver::shutdownHandler(void* target, void* refCon, UInt32 messageType,
+-                                                            IOService* provider, void* messageArgument, vm_size_t argSize) {
+-    VoodooI2CMultitouchHIDEventDriver* self = OSDynamicCast(VoodooI2CMultitouchHIDEventDriver, (OSObject *)target);
+-    if (self && (messageType == kIOMessageSystemPagingOff ||
+-                 messageType == kIOMessageSystemWillPowerOff ||
+-                 messageType == kIOMessageSystemWillRestart))
+-        self->teardownMultitouchInterfaceForShutdown(messageType);
+-    return kIOReturnSuccess;
+-}
+-
+-void VoodooI2CMultitouchHIDEventDriver::teardownMultitouchInterfaceForShutdown(UInt32 messageType) {
+-    VoodooI2CMultitouchInterface* interface = multitouch_interface;
+-    if (!interface || interface->isInactive())
+-        return;
+-
+-    // REV 16: do NOT terminate the subtree. On macOS 26 terminating VoodooInputSimulatorDevice /
+-    // VoodooInputActuatorDevice panics in IOHIDDevice::didTerminate (use-after-free) whoever starts the termination
+-    // (REV 15 did it early, at PagingOff, and still panicked). The I2C touchpad has the very same subtree and never
+-    // panics because nobody terminates it at shutdown. So just detach the subtree from this driver and leave it alive
+-    // and orphaned, exactly like the I2C one, until the machine powers off. Our reference from
+-    // publishMultitouchInterface() is deliberately kept, so the subtree is never freed. When DriverKit later
+-    // terminates the USB touchscreen it finds this driver without children (same as REV 9).
+-    IOLog("%s::%s REV 16: shutdown (msg 0x%x), detaching multitouch interface (no terminate)\n", getName(),
+-          name ? name : "?", messageType);
+-    multitouch_interface = nullptr;     // stop forwarding reports
+-    interface->detach(this);
+-    IOLog("%s::%s REV 16: multitouch interface detached, provider now %p\n", getName(), name ? name : "?",
+-          (void *)interface->getProvider());
+-}
+-
+ void VoodooI2CMultitouchHIDEventDriver::handleStop(IOService* provider) {
+     R13("handleStop begin");
+-    if (shutdown_notifier) {
+-        shutdown_notifier->remove();
+-        shutdown_notifier = nullptr;
+-    }
+     unregisterHIDPointerNotifications();
+     OSSafeReleaseNULL(attached_hid_pointer_devices);
+     
+@@ -566,7 +534,8 @@ void VoodooI2CMultitouchHIDEventDriver::handleStop(IOService* provider) {
+         // REV 9: if we are being terminated, IOKit is already terminating our child subtree and will
+         // stop/detach it itself. Doing it by hand here as well tears the subtree down twice.
+         R13("multitouch_interface %p inactive=%d", (void *)multitouch_interface, multitouch_interface->isInactive() ? 1 : 0);
+-        if (!multitouch_interface->isInactive()) {
++        // REV 17: the USB interface is not our child, only drop our reference.
++        if (!is_usb && !multitouch_interface->isInactive()) {
+             multitouch_interface->stop(this);
+             multitouch_interface->detach(this);
+         }
+@@ -831,6 +800,49 @@ IOReturn VoodooI2CMultitouchHIDEventDriver::parseElements(UInt32 usage) {
+     return kIOReturnSuccess;
+ }
+ 
++IOReturn VoodooI2CMultitouchHIDEventDriver::attachPersistentMultitouchInterface() {
++    if (usb_interface) {
++        // Same touchscreen, enumerated again. A different one gets no gestures, the interface has the wrong dimensions.
++        if (usb_interface_vendor != getVendorID() || usb_interface_product != getProductID())
++            return kIOReturnError;
++
++        multitouch_interface = usb_interface;
++        multitouch_interface->retain();
++        return kIOReturnSuccess;
++    }
++
++    VoodooI2CPersistentMultitouchInterface* interface = OSTypeAlloc(VoodooI2CPersistentMultitouchInterface);
++    IOService* resources = getResourceService();
++
++    if (!interface)
++        return kIOReturnNoMemory;
++
++    if (!interface->init(NULL) || !interface->attach(resources)) {
++        interface->release();
++        return kIOReturnError;
++    }
++
++    if (!interface->start(resources)) {
++        interface->detach(resources);
++        interface->release();
++        return kIOReturnError;
++    }
++
++    // VoodooInput looks this up through its parents and creates no trackpoint for USB
++    interface->setProperty(kIOHIDTransportKey, kIOHIDTransportUSBValue);
++    interface->setProperty(kIOHIDVendorIDKey, getVendorID(), 32);
++    interface->setProperty(kIOHIDProductIDKey, getProductID(), 32);
++    interface->setProperty(kIOHIDDisplayIntegratedKey, kOSBooleanFalse);
++
++    usb_interface_vendor = getVendorID();
++    usb_interface_product = getProductID();
++    usb_interface = interface;          // keeps the reference from OSTypeAlloc for good
++    multitouch_interface = interface;
++    multitouch_interface->retain();     // dropped in handleStop()
++
++    return kIOReturnSuccess;
++}
++
+ IOReturn VoodooI2CMultitouchHIDEventDriver::publishMultitouchInterface() {
+     multitouch_interface = OSTypeAlloc(VoodooI2CMultitouchInterface);
+ 
+diff --git a/VoodooI2CHID/VoodooI2CMultitouchHIDEventDriver.hpp b/VoodooI2CHID/VoodooI2CMultitouchHIDEventDriver.hpp
+index e0e91a7..3ee7a31 100644
+--- a/VoodooI2CHID/VoodooI2CMultitouchHIDEventDriver.hpp
++++ b/VoodooI2CHID/VoodooI2CMultitouchHIDEventDriver.hpp
+@@ -199,6 +199,13 @@ class EXPORT VoodooI2CMultitouchHIDEventDriver : public IOHIDEventService {
+ 
+     IOReturn publishMultitouchInterface();
+ 
++    /* REV 17: Uses the one multitouch interface shared by all instances of a USB touchscreen, creating it if needed.
++     * It is attached to IOResources, so it survives the USB device being terminated.
++     *
++     * @return *kIOReturnSuccess* if the interface is available, *kIOReturnError* otherwise
++     */
++    IOReturn attachPersistentMultitouchInterface();
++
+     /* Sets a button state to the given value
+      * @state The button state to be set
+      * @bit The bit in which to write the value
+@@ -264,6 +271,7 @@ class EXPORT VoodooI2CMultitouchHIDEventDriver : public IOHIDEventService {
+     IOHIDDevice* hid_device;
+     VoodooI2CMultitouchInterface* multitouch_interface;
+     bool should_have_interface = true;
++    bool is_usb = false;
+ 
+     virtual void forwardReport(VoodooI2CMultitouchEvent event, AbsoluteTime timestamp);
+     
+@@ -290,12 +298,6 @@ class EXPORT VoodooI2CMultitouchHIDEventDriver : public IOHIDEventService {
+     
+     OSSet* attached_hid_pointer_devices;
+     
+-    // REV 15: early teardown of the multitouch interface at shutdown/restart (USB transport only)
+-    IONotifier* shutdown_notifier {nullptr};
+-    static IOReturn shutdownHandler(void* target, void* refCon, UInt32 messageType, IOService* provider,
+-                                    void* messageArgument, vm_size_t argSize);
+-    void teardownMultitouchInterfaceForShutdown(UInt32 messageType);
+-
+     IONotifier* usb_hid_publish_notify;     // Notification when an USB mouse HID device is connected
+     IONotifier* usb_hid_terminate_notify; // Notification when an USB mouse HID device is disconnected
+     
+diff --git a/VoodooI2CHID/VoodooI2CPersistentMultitouchInterface.cpp b/VoodooI2CHID/VoodooI2CPersistentMultitouchInterface.cpp
+new file mode 100644
+index 0000000..18bf2a4
+--- /dev/null
++++ b/VoodooI2CHID/VoodooI2CPersistentMultitouchInterface.cpp
+@@ -0,0 +1,27 @@
++//
++//  VoodooI2CPersistentMultitouchInterface.cpp
++//  VoodooI2CHID
++//
++//  REV 17 (ThinkPad X1 Carbon Gen 6)
++//
++
++#include "VoodooI2CPersistentMultitouchInterface.hpp"
++
++#define super VoodooI2CMultitouchInterface
++OSDefineMetaClassAndStructors(VoodooI2CPersistentMultitouchInterface, VoodooI2CMultitouchInterface);
++
++bool VoodooI2CPersistentMultitouchInterface::start(IOService* provider) {
++    if (!own_work_loop)
++        own_work_loop = IOWorkLoop::workLoop();
++
++    return own_work_loop && super::start(provider);
++}
++
++void VoodooI2CPersistentMultitouchInterface::free() {
++    OSSafeReleaseNULL(own_work_loop);
++    super::free();
++}
++
++IOWorkLoop* VoodooI2CPersistentMultitouchInterface::getWorkLoop() const {
++    return own_work_loop;
++}
+diff --git a/VoodooI2CHID/VoodooI2CPersistentMultitouchInterface.hpp b/VoodooI2CHID/VoodooI2CPersistentMultitouchInterface.hpp
+new file mode 100644
+index 0000000..30a390f
+--- /dev/null
++++ b/VoodooI2CHID/VoodooI2CPersistentMultitouchInterface.hpp
+@@ -0,0 +1,31 @@
++//
++//  VoodooI2CPersistentMultitouchInterface.hpp
++//  VoodooI2CHID
++//
++//  REV 17 (ThinkPad X1 Carbon Gen 6)
++//
++
++#ifndef VoodooI2CPersistentMultitouchInterface_hpp
++#define VoodooI2CPersistentMultitouchInterface_hpp
++
++#include <IOKit/IOWorkLoop.h>
++#include "../../../Multitouch Support/VoodooI2CMultitouchInterface.hpp"
++
++/* Multitouch interface for USB touchscreens. It hangs off IOResources instead of the USB HID device, so neither wake
++ * from sleep nor shutdown ever terminates it or the VoodooInput devices below it.
++ *
++ * It owns its work loop. Inheriting the one from IOResources would run touch reports on the platform's work loop.
++ */
++class EXPORT VoodooI2CPersistentMultitouchInterface : public VoodooI2CMultitouchInterface {
++    OSDeclareDefaultStructors(VoodooI2CPersistentMultitouchInterface);
++
++ public:
++    bool start(IOService* provider) override;
++    void free() override;
++    IOWorkLoop* getWorkLoop() const override;
++
++ private:
++    IOWorkLoop* own_work_loop {nullptr};
++};
++
++#endif /* VoodooI2CPersistentMultitouchInterface_hpp */
