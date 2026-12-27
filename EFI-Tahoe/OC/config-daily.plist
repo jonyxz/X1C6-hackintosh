@@ -1726,9 +1726,9 @@
 			<key>PollAppleHotKeys</key>
 			<true/>
 			<key>ShowPicker</key>
-			<true/>
+			<false/>
 			<key>TakeoffDelay</key>
-			<integer>0</integer>
+			<integer>1000000</integer>
 			<key>Timeout</key>
 			<integer>10</integer>
 			<key>InstanceIdentifier</key>

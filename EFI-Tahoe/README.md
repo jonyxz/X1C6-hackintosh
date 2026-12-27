@@ -16,6 +16,8 @@ Belum dites: sleep/wake berulang, `config-daily.plist`, dan `config-airdrop.plis
 
 OpenCore hanya membaca `config.plist`. Untuk naik tahap, ganti nama `config.plist` menjadi `config-safe.plist`, lalu ganti nama config yang dipilih menjadi `config.plist`. Naik satu tahap setiap kali, supaya penyebab masalah mudah diketahui.
 
+Menu OpenCore tampil di `config.plist`, tetapi disembunyikan di `config-daily.plist` dan `config-airdrop.plist`. Untuk memunculkannya, tahan **Esc** (atau **Alt**) begitu logo Lenovo muncul.
+
 ## Langkah
 
 1. Backup data (Time Machine) dan salin EFI yang sekarang jalan ke USB lain. Pastikan USB itu bisa boot.
