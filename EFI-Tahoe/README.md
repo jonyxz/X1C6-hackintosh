@@ -4,19 +4,20 @@ OpenCore 1.0.8, target macOS Tahoe 26.7.x, SMBIOS `MacBookPro16,3`.
 
 **Status: config aman sudah jalan di macOS Tahoe 26.7.5 (25G450), dicek 27 Desember 2026.** Menurut `check.sh`, kext utama termuat, GPU, audio, WiFi, Bluetooth, kamera, baterai, dan trackpad terdeteksi, dan tidak ada laporan kernel panic.
 
-Belum dites: sleep/wake berulang, `config-daily.plist`, dan `config-airdrop.plist`. Uji lewat USB dulu dan simpan EFI lama sebagai cadangan.
+Belum dites: sleep/wake berulang, `config-daily.plist`, `config-hibernate.plist`, dan `config-airdrop.plist`. Uji lewat USB dulu dan simpan EFI lama sebagai cadangan.
 
-## Tiga config
+## Empat config
 
 | File | Touchscreen | AirDrop | Fungsi |
 |---|---|---|---|
 | `OC/config.plist` | tidak | tidak | Paling aman. Untuk instalasi, boot pertama, dan setiap update macOS. |
 | `OC/config-daily.plist` | ya | tidak | Untuk pemakaian harian. |
+| `OC/config-hibernate.plist` | ya | tidak | Config harian ditambah dukungan hibernate. Eksperimental. |
 | `OC/config-airdrop.plist` | ya | eksperimental | Driver AirDrop masih alpha dan belum dites di AC 8265. |
 
 OpenCore hanya membaca `config.plist`. Untuk naik tahap, ganti nama `config.plist` menjadi `config-safe.plist`, lalu ganti nama config yang dipilih menjadi `config.plist`. Naik satu tahap setiap kali, supaya penyebab masalah mudah diketahui.
 
-Menu OpenCore tampil di `config.plist`, tetapi disembunyikan di `config-daily.plist` dan `config-airdrop.plist`. Untuk memunculkannya, tahan **Esc** (atau **Alt**) begitu logo Lenovo muncul.
+Menu OpenCore tampil di `config.plist`, tetapi disembunyikan di tiga config lain. Untuk memunculkannya, tahan **Esc** (atau **Alt**) begitu logo Lenovo muncul.
 
 ## Langkah
 
@@ -27,7 +28,7 @@ Menu OpenCore tampil di `config.plist`, tetapi disembunyikan di `config-daily.pl
    - Config > Thunderbolt 3 > BIOS Assist Mode: `Disabled`
    - Config > Thunderbolt 3 > Security Level: `No Security`
    - **Jangan matikan controller Thunderbolt.** Jalur USB 3 di port USB-C lewat controller itu.
-3. Buat serial baru untuk `MacBookPro16,3` dengan GenSMBIOS. Isi `SystemSerialNumber`, `MLB`, `SystemUUID`, dan `ROM` di **ketiga** config. Serial `MacBookPro15,2` yang lama tidak cocok dengan model ini. Jangan commit serial ke repo publik.
+3. Buat serial baru untuk `MacBookPro16,3` dengan GenSMBIOS. Isi `SystemSerialNumber`, `MLB`, `SystemUUID`, dan `ROM` di **semua** config. Serial `MacBookPro15,2` yang lama tidak cocok dengan model ini. Jangan commit serial ke repo publik.
 4. Dari Sonoma, buat USB installer Tahoe dengan `createinstallmedia`.
 5. Salin `BOOT` dan `OC` ke folder `EFI` di partisi EFI USB. `config.plist` bawaan sudah versi aman.
 6. Boot dari USB, pilih **Reset NVRAM** sekali, lalu instal.
@@ -85,6 +86,28 @@ Jika boot gagal, boot dari USB berisi EFI lama. Laporan panic ada di `/Library/L
 
 Jangan pasang kext lewat installer atau ke `/Library/Extensions`, dan jangan pasang HeliPort atau `itlwm` lagi. Semua kext dimuat oleh OpenCore.
 
+## Hibernate (eksperimental)
+
+`config-hibernate.plist` menambahkan `HibernationFixup` 1.5.4 dan mengubah `HibernateMode` menjadi `NVRAM`. Hibernate baru menyala setelah diatur lewat `pmset`.
+
+1. Boot dengan config ini dan pastikan semuanya normal. Simpan semua pekerjaan.
+2. Tes 3 kali. Tunggu laptop mati, lalu tekan tombol power:
+
+   ```bash
+   sudo pmset -a hibernatemode 25
+   pmset sleepnow
+   ```
+
+3. Jika selalu berhasil, pakai mode ini. Sleep tetap cepat, dan isi RAM juga disimpan ke disk untuk berjaga-jaga jika baterai habis:
+
+   ```bash
+   sudo pmset -a hibernatemode 3 standby 0 autopoweroff 0
+   ```
+
+Jika gagal, tahan tombol power 10 detik, lalu nyalakan lagi. Jika tetap macet, tahan **Esc** saat boot dan pilih **Reset NVRAM**. Setelah masuk macOS, jalankan `sudo pmset -a hibernatemode 0`.
+
+`check.sh` menandai `hibernatemode` sebagai `CEK` selama hibernate menyala.
+
 ## Meringankan Tahoe
 
 `bash light.sh` mematikan transparansi, animasi, dan widget desktop. `bash light.sh undo` mengembalikan pengaturan sebelumnya. Jalankan tanpa `sudo`, setelah Tahoe stabil. EFI tidak diubah.
@@ -94,7 +117,8 @@ Jangan pasang kext lewat installer atau ke `/Library/Extensions`, dan jangan pas
 - `itlwm` diganti `ForbiddenItlwm` 0.8.0-alpha.2 (fork AirportItlwm). HeliPort tidak dipakai lagi.
 - `BTLEAdvFixup` menggantikan `IntelBTPatcher` di `config-airdrop.plist`. **Jangan aktifkan keduanya bersamaan, karena bisa kernel panic.**
 - Ditambah `SimpleHDA` karena Tahoe menghapus AppleHDA, dan `RestrictEvents` untuk update OTA.
-- Dihapus: `AppleIntelCFLGraphicsFramebuffer`, `Sinetek-rtsx`, `NVMeFix`, `HibernationFixup`.
+- Dihapus: `AppleIntelCFLGraphicsFramebuffer`, `Sinetek-rtsx`, `NVMeFix`. `HibernationFixup` hanya ada di `config-hibernate.plist`.
+- `NVMeFix` tidak dipakai karena rilis 1.1.3 punya potensi korupsi memori. Perbaikannya tercatat di 1.1.4, yang belum dirilis per 27 Desember 2026.
 - Semua SSDT dan patch Thunderbolt dihapus. `AppleThunderboltNHI` diblokir di Tahoe.
 - `VoodooI2CHID` diganti versi yang memperbaiki panic shutdown touchscreen USB.
 - `SecureBootModel` = `Disabled`, syarat update OTA dengan `revpatch=sbvmm`.
