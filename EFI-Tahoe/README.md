@@ -87,19 +87,23 @@ Siapkan USB penyelamat dulu. Lalu cek di [catatan rilis ForbiddenItlwm](https://
 
 ## Pemeriksaan dan kernel panic
 
-`check.sh` hanya membaca status, tidak mengubah apa pun, dan tidak menampilkan serial. Jalankan dengan `bash check.sh` setelah setiap naik tahap.
+`check.sh` hanya membaca status, tidak mengubah apa pun, dan tidak menampilkan serial. Jalankan dengan `bash check.sh` setelah setiap naik tahap. Laporan panic dari sebelum perbaikan WiFi dan touchscreen (28 Desember 2026, 05:49) hanya ditulis sebagai `INFO`.
 
 Jika boot gagal, boot dari USB berisi EFI lama. Laporan panic ada di `/Library/Logs/DiagnosticReports/`, atau file `panic-*.txt` di partisi EFI.
 
 ## Pengaturan macOS setelah boot pertama
 
-`bash stable.sh` mengurangi risiko gagal wake dan panic saat sleep. `bash stable.sh undo` mengembalikan nilai lama.
+`bash stable.sh` mengurangi risiko gagal wake dan panic saat sleep, dan mengatur gesture trackpad. `bash stable.sh undo` mengembalikan nilai lama. Skrip aman dijalankan ulang, misalnya setelah update macOS: nilai asli tetap tersimpan, dan hibernate yang sudah Anda nyalakan sendiri tidak dimatikan.
 
 | Pengaturan | Alasan | Akibat |
 |---|---|---|
 | `hibernatemode`, `standby`, `autopoweroff` = 0 | Hibernasi rawan gagal di hackintosh | Data yang belum disimpan hilang jika baterai habis saat sleep |
 | `powernap`, `tcpkeepalive` = 0 | Laptop tidak bangun sendiri saat sleep | Find My tidak bekerja saat sleep |
 | Unduh dan instal update macOS otomatis = mati | Build baru bisa belum didukung driver WiFi | Update harus dijalankan manual, termasuk update keamanan |
+| Trackpad: tap untuk klik, tap dua jari untuk klik kanan, geser tiga jari untuk drag, geser empat jari untuk pindah desktop dan Mission Control | Pengaturan yang dipakai di laptop ini | Geser tiga jari tidak lagi untuk pindah desktop |
+| Natural scrolling = mati | Arah scroll seperti di Windows | Berlaku untuk mouse, TrackPoint, dan trackpad |
+
+Kecepatan TrackPoint diatur di EFI, bukan di `stable.sh`: `TrackpointMultiplier` (10) dan `TrackpointScrollMultiplierX/Y` (30) di `VoodooRMI.kext/Contents/Info.plist`. Kecepatan pointer mouse memakai bawaan macOS.
 
 Jangan pasang kext lewat installer atau ke `/Library/Extensions`, dan jangan pasang HeliPort atau `itlwm` lagi. Semua kext dimuat oleh OpenCore.
 
@@ -123,7 +127,7 @@ Config internal memuat `HibernationFixup` 1.5.4 dengan `HibernateMode` = `NVRAM`
 
 Jika gagal, tahan tombol power 10 detik, lalu nyalakan lagi. Jika tetap macet, tahan **Esc** saat boot dan pilih **Reset NVRAM**. Setelah masuk macOS, jalankan `sudo pmset -a hibernatemode 0`.
 
-`check.sh` menandai `hibernatemode` sebagai `CEK` selama hibernate menyala.
+`check.sh` menerima hibernate yang menyala selama `HibernationFixup` termuat. Tanpa kext itu, `hibernatemode` ditandai `CEK`.
 
 ## iCloud, iMessage, dan FaceTime
 
