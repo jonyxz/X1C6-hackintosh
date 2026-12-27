@@ -2,7 +2,9 @@
 
 OpenCore 1.0.8, target macOS Tahoe 26.7.x, SMBIOS `MacBookPro16,3`.
 
-**Status: belum pernah di-boot.** Config lolos `ocvalidate` 1.0.8, tetapi belum dites di laptop. Uji lewat USB dulu dan simpan EFI lama sebagai cadangan.
+**Status: config aman sudah jalan di macOS Tahoe 26.7.5 (25G450), dicek 27 Desember 2026.** Menurut `check.sh`, kext utama termuat, GPU, audio, WiFi, Bluetooth, kamera, baterai, dan trackpad terdeteksi, dan tidak ada laporan kernel panic.
+
+Belum dites: sleep/wake berulang, `config-daily.plist`, dan `config-airdrop.plist`. Uji lewat USB dulu dan simpan EFI lama sebagai cadangan.
 
 ## Tiga config
 
