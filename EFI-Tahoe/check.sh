@@ -23,7 +23,7 @@ if has VoodooI2CHID; then
   test_that "VoodooInput 1.1.7 untuk touchscreen (5FB48ADD)" 'has 5FB48ADD-FA34-34DC-83B2-E297DA26FC35'
   test_that "touchscreen terhubung ke driver" 'found VoodooI2CTouchscreenHIDEventDriver'
 else
-  echo "INFO  touchscreen dimatikan di config ini"
+  echo "INFO  touchscreen mati di config ini (normal jika boot dari USB)"
 fi
 test_that "akselerasi GPU (Metal)" 'system_profiler SPDisplaysDataType | grep -q "Metal"'
 test_that "audio internal" 'system_profiler SPAudioDataType | grep -q "Transport: Built-in"'

@@ -1,5 +1,13 @@
 # MacOS for ThinkPad X1 Carbon Gen 6th [20KG]
 
+| macOS | Folder | Use |
+|---|---|---|
+| Tahoe 26 | [`EFI-Tahoe/Internal/EFI`](EFI-Tahoe/Internal/EFI) | Internal disk, daily use |
+| Tahoe 26 | [`EFI-Tahoe/USB/EFI`](EFI-Tahoe/USB/EFI) | USB stick, install and rescue |
+| Sonoma 14 | [`EFI`](EFI) | Previous version |
+
+See the [Tahoe guide](EFI-Tahoe/README.md). The rest of this page describes the Sonoma EFI.
+
 This project provides a complete and functional macOS Sonoma `14.8.2` build for the ThinkPad X1 Carbon 6th Gen (model 20KG). It is based on the excellent guides from [tylernguyen](https://github.com/tylernguyen/x1c6-hackintosh) and [Rybo713](https://github.com/Rybo713/X1C6-macOS), with modified ACPI patches and updated kexts.
 
 Using `MacbookPro15,2` SMBIOS
