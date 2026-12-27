@@ -128,7 +128,7 @@ Jika gagal, tahan tombol power 10 detik, lalu nyalakan lagi. Jika tetap macet, t
 Siapkan identitas laptop sebelum login ke akun Apple:
 
 - `SystemSerialNumber`, `MLB`, dan `SystemUUID` dibuat dengan GenSMBIOS untuk `MacBookPro16,3`, dan nilainya sama di semua config.
-- `ROM` diisi alamat MAC Ethernet bawaan (`en0`), tanpa titik dua.
+- `ROM` diisi alamat MAC Ethernet bawaan (`en0`), tanpa titik dua. Nilai di repo (`112233445566`) hanya contoh dan harus diganti.
 - Serial harus **tidak ditemukan** di [checkcoverage.apple.com](https://checkcoverage.apple.com). Jika ternyata milik Mac sungguhan, buat serial baru.
 - Jangan mengganti identitas ini setelah login, dan jangan commit nilainya ke repo.
 
