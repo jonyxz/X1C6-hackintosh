@@ -28,7 +28,7 @@ Dicek 27 Desember 2026 di macOS Tahoe 26.7.5 (25G450):
 - Config USB sudah berhasil boot. GPU, audio, WiFi, Bluetooth, kamera, baterai, dan trackpad terdeteksi.
 - Boot dari disk internal, menu tersembunyi, dan tombol Fn sudah berfungsi.
 - Ada satu kernel panic dari driver WiFi, lihat [Patch driver WiFi](#patch-driver-wifi), dan dua dari touchscreen 1.1 saat bangun dari sleep, lihat [Touchscreen](#touchscreen).
-- **Belum dites: touchscreen Rev 17**, yaitu versi 1.1 dengan patch sleep buatan sendiri. Versi 1.0 sudah terbukti 4 kali bangun dari sleep tanpa panic (tanpa scroll dan zoom dua jari).
+- Touchscreen Rev 17 (versi 1.1 dengan patch sleep buatan sendiri) sudah boot dan 1 kali bangun dari sleep tanpa panic. Scroll dan zoom dua jari tetap jalan setelah bangun. Masih perlu tes sleep lebih lama dan berulang. Cadangannya versi 1.0, yang 4 kali bangun tanpa panic.
 - Driver WiFi yang di-patch sudah berhasil boot, tetapi belum terbukti stabil untuk pemakaian lama.
 - Belum dites: hibernate, dan shutdown berulang dengan touchscreen aktif.
 
