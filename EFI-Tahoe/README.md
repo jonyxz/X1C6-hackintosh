@@ -123,6 +123,17 @@ Jika gagal, tahan tombol power 10 detik, lalu nyalakan lagi. Jika tetap macet, t
 
 `check.sh` menandai `hibernatemode` sebagai `CEK` selama hibernate menyala.
 
+## iCloud, iMessage, dan FaceTime
+
+Siapkan identitas laptop sebelum login ke akun Apple:
+
+- `SystemSerialNumber`, `MLB`, dan `SystemUUID` dibuat dengan GenSMBIOS untuk `MacBookPro16,3`, dan nilainya sama di semua config.
+- `ROM` diisi alamat MAC Ethernet bawaan (`en0`), tanpa titik dua.
+- Serial harus **tidak ditemukan** di [checkcoverage.apple.com](https://checkcoverage.apple.com). Jika ternyata milik Mac sungguhan, buat serial baru.
+- Jangan mengganti identitas ini setelah login, dan jangan commit nilainya ke repo.
+
+Pengaturan ini tidak menjamin login atau aktivasi berhasil, karena keputusannya ada di server Apple.
+
 ## Tombol Fn
 
 Pasang [ThinkPad Assistant](https://github.com/MSzturc/ThinkpadAssistant/releases) 1.9.2 supaya tombol Fn seperti F4, F7, F8, F9, dan Fn+Space berfungsi. Sudah dites di Tahoe 26.7.5. EFI tidak perlu diubah.
