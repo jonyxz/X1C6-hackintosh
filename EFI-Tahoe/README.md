@@ -122,6 +122,12 @@ Jika gagal, tahan tombol power 10 detik, lalu nyalakan lagi. Jika tetap macet, t
 
 `check.sh` menandai `hibernatemode` sebagai `CEK` selama hibernate menyala.
 
+## Tombol Fn
+
+Pasang [ThinkPad Assistant](https://github.com/MSzturc/ThinkpadAssistant/releases) 1.9.2 supaya tombol Fn seperti F4, F7, F8, F9, dan Fn+Space berfungsi. Sudah dites di Tahoe 26.7.5. EFI tidak perlu diubah.
+
+Aplikasi ini tidak diverifikasi Apple, jadi macOS akan memblokirnya saat pertama dibuka. Klik **Done**, lalu buka System Settings > Privacy & Security dan pilih **Open Anyway**. Setelah itu centang **Launch on Login** di menu bar.
+
 ## Meringankan Tahoe
 
 `bash light.sh` mematikan transparansi, animasi, dan widget desktop. `bash light.sh undo` mengembalikan pengaturan sebelumnya. Jalankan tanpa `sudo`, setelah Tahoe stabil. EFI tidak diubah.
