@@ -2,7 +2,7 @@
 
 OpenCore 1.0.8, target macOS Tahoe 26.7.x, SMBIOS `MacBookPro16,3`.
 
-**Status: config aman sudah jalan di macOS Tahoe 26.7.5 (25G450), dicek 27 Desember 2026.** Menurut `check.sh`, kext utama termuat, GPU, audio, WiFi, Bluetooth, kamera, baterai, dan trackpad terdeteksi, dan tidak ada laporan kernel panic.
+**Status: config aman sudah jalan di macOS Tahoe 26.7.5 (25G450), dicek 27 Desember 2026.** Menurut `check.sh`, kext utama termuat, GPU, audio, WiFi, Bluetooth, kamera, baterai, dan trackpad terdeteksi. Ada satu kernel panic dari driver WiFi pada hari yang sama, lihat [Patch driver WiFi](#patch-driver-wifi).
 
 Belum dites: sleep/wake berulang, `config-daily.plist`, `config-hibernate.plist`, dan `config-airdrop.plist`. Uji lewat USB dulu dan simpan EFI lama sebagai cadangan.
 
@@ -63,6 +63,20 @@ ioreg -l -w0 | grep -E '"ITLAWDLCoex(Stage|Channel|FaultReason)"'
 ```
 
 `shared-phy-tx-rx` berarti jalan. Jika WiFi putus-putus atau terjadi panic, kembali ke `config-daily.plist`.
+
+## Patch driver WiFi
+
+`ForbiddenItlwm` 0.8.0-alpha.2 di repo ini **bukan binary asli**. Ada 14 byte yang diubah untuk mencegah kernel panic di `ieee80211_input_ba_gap_timeout`. Panic itu terjadi jika timer masih berjalan setelah sesi Block Ack ditutup dan buffer-nya (`ba_buf`) sudah kosong. Dengan patch ini, fungsi langsung keluar jika buffer kosong. Patch belum lama dites.
+
+| | Isi |
+|---|---|
+| Offset file | `0x143ca` |
+| Asli | `41 ff 86 e4 18 00 00 e8 9a 53 00 00 89 c3` |
+| Patch | `49 8b 57 08 48 85 d2 0f 84 9f 00 00 00 90` |
+| SHA-256 asli | `e3837702665406cc9725c483ee27e1833a8177cc61d9f948a28325bf744813f3` |
+| SHA-256 patch | `c1e627072a6380616816cb2e6dcc29e4b3bd1c8229ac53fabc4cdbffb621b275` |
+
+Offset ini hanya berlaku untuk versi tersebut. Saat memperbarui kext, cek dulu apakah bug sudah diperbaiki di [kode sumbernya](https://github.com/retropineaple/ForbiddenItlwm/blob/main/itl80211/openbsd/net80211/ieee80211_input.c).
 
 ## Sebelum update macOS
 
