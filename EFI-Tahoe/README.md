@@ -40,11 +40,12 @@ Menu OpenCore tampil di `config.plist`, tetapi disembunyikan di tiga config lain
 
 ## Touchscreen
 
-Touchscreen X1C6 yang tercatat di Linux memakai USB (Raydium `2386:4328` atau ELAN `04f3:2b23`). Di Tahoe, `VoodooI2CHID` standar bisa kernel panic saat shutdown pada touchscreen USB. EFI ini memakai versi 1.0 dari [fork XPS 9560](https://github.com/ganzo-ok/VoodooI2CHID_XPS_9560), yang dites pembuatnya di Tahoe 26.7.1.
+Touchscreen X1C6 yang tercatat di Linux memakai USB (Raydium `2386:4328` atau ELAN `04f3:2b23`). Di Tahoe, `VoodooI2CHID` standar bisa kernel panic saat shutdown pada touchscreen USB. EFI ini memakai versi 1.1 (Rev 16) dari [fork XPS 9560](https://github.com/ganzo-ok/VoodooI2CHID_XPS_9560), yang dites pembuatnya di Tahoe 26.7.1.
 
-- Jalan menurut pembuatnya: sentuh satu jari, drag, klik kanan dengan tekan lama, dan shutdown bersih.
-- Tidak ada: scroll dan zoom dua jari di layar. Trackpad tidak terpengaruh.
-- Jika panic saat shutdown, kembali ke config aman, atau nonaktifkan `VoodooI2CHID.kext`, `VoodooI2C.kext`, `VoodooGPIO.kext`, dan `VoodooI2CServices.kext` di `Kernel > Add`.
+- Jalan menurut pembuatnya: sentuh satu jari, drag, klik kanan dengan tekan lama, scroll dan zoom dua jari, dan shutdown bersih. Versi 1.1 belum dites di X1C6.
+- Tidak ada: scroll satu jari seperti di Windows, dan geser dari tepi layar.
+- Versi 1.1 terdiri dari dua kext: `VoodooI2CHID.kext` dan `VoodooInput.kext` yang dimodifikasi. `VoodooInput` juga dipakai trackpad, jadi config touchscreen memuat `Kexts/VoodooInput.kext`, sedangkan `config.plist` tetap memakai `VoodooInput` asli di dalam `VoodooRMI.kext`. Aktifkan salah satu saja.
+- Jika trackpad bermasalah atau panic saat shutdown, kembali ke config aman, atau nonaktifkan `VoodooI2CHID.kext`, `VoodooI2C.kext`, `VoodooGPIO.kext`, dan `VoodooI2CServices.kext` di `Kernel > Add`.
 
 ## USB-C dan Thunderbolt
 
